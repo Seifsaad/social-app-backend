@@ -9,7 +9,7 @@ class UserController{
         try{
             // if (!req.user?.id) throw new AppError("Unauthorized", 401);
             if (!req.file) throw new AppError("File is required", 400);
-            await this.userService.uploadProfilePicture(req.file as Express.Multer.File, '6b0993337d53e6257b3271e6');
+            await this.userService.uploadProfilePicture(req.file as Express.Multer.File, '6add3588e7c285896ce7486e');
             res.json({message:"profile Picture uploaded successfully",success:true});
         }catch (error){
             next(error);
@@ -23,7 +23,7 @@ class UserController{
             const url = await this.userService.generatePresignedUrl({
                 originalname:fileName,
                 mimetype:contentType,
-            },'6b0993337d53e6257b3271e6');
+            },'6add3588e7c285896ce7486e');
             res.json({message:'OK',success:true,data: {url}});
         }catch (error){
             next(error);
@@ -32,7 +32,7 @@ class UserController{
 
     deleteProfilePic= async (req:Request,res:Response,next:NextFunction)=>{
         try {
-            await this.userService.deleteProfilePic('6b0993337d53e6257b3271e6');
+            await this.userService.deleteProfilePic('6add3588e7c285896ce7486e');
             res.json({message:"profile Picture deleted successfully",success:true});
         }catch (error){
             next(error);

@@ -13,7 +13,7 @@ import {generateOtpCode} from "../../../lib/utils/otp";
 import {comparePassword, hashedPassword} from "../utils/hash";
 import {cacheProvider} from "../../../lib/cache/init";
 import {toSeconds} from "../../../pkg/utils/time";
-import {MailProvider} from "../../../pkg/email/mail.interface";
+import {INotificationProvider} from "../../../pkg/notification/notification.interface";
 import {mailjetProvider} from "../../../lib/email/init";
 import {UserRepository} from "../../user/repository/user.repository";
 import {AppError} from "../../../lib/error/error";
@@ -29,7 +29,7 @@ class AuthService {
     private twoStepVerificationKey = '2-step-verification';
     private sendOtpKey = 'otp:';
     private readonly userRepository: UserRepository = userRepository;
-    private readonly mailProvider: MailProvider
+    private readonly mailProvider: INotificationProvider
 
     constructor() {
         this.mailProvider = mailjetProvider
@@ -62,7 +62,7 @@ class AuthService {
         console.log(createUser)
         const code = generateOtpCode()
         // await otpRepository.createOTP({
-        //     code: code, email: userData.email, expiresAt: new Date(Date.now() + toMs(5, 'minutes')),
+        //     code: code, notification: userData.notification, expiresAt: new Date(Date.now() + toMs(5, 'minutes')),
         // })
         await cacheProvider.set(`${this.sendOtpKey}${createUser._id.toString()}`, code, toSeconds(3, 'minutes'))
         await this.mailProvider.send(registerDto.email, `verification code`, `<h1>Your verification code is ${code}</h1>`)
@@ -102,8 +102,8 @@ class AuthService {
         if (!match) throw invalidPassword;
         // if (user.twoStepsVerification === true) {
         //     const code = generateOtpCode();
-        //     await cacheProvider.set(`otp:${email}`, code, toSeconds(3, 'minutes'));
-        //     await mailjetProvider.sendEmail(email, '2 steps verification email code', `<h3>Your OTP to login is ${code}</h3>`)
+        //     await cacheProvider.set(`otp:${notification}`, code, toSeconds(3, 'minutes'));
+        //     await mailjetProvider.sendEmail(notification, '2 steps verification notification code', `<h3>Your OTP to login is ${code}</h3>`)
         //     return;
         // }
         const {accessToken, refreshToken} = await this.issueTokens(user);
@@ -117,11 +117,11 @@ class AuthService {
     sendOtp=async(sendOtpDto:SendOtpDto )=> {
         const user = await this.userRepository.findByEmail(sendOtpDto.email);
         if (!user) throw userNotExist;
-        // await otpRepository.deleteOTPsByEmail(email)
+        // await otpRepository.deleteOTPsByEmail(notification)
         const code = generateOtpCode()
         // await otpRepository.createOTP({
         //     code: code,
-        //     email: email,
+        //     notification: notification,
         //     expiresAt: Date.now() + toMs(3, 'minutes'),
         // })
         await cacheProvider.set(`${this.sendOtpKey}${user._id.toString()}`, code, toSeconds(3, 'minutes'))

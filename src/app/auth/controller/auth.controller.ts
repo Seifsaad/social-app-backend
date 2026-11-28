@@ -19,7 +19,7 @@ class AuthController {
     sendOtp = async (req: Request, res: Response,next:NextFunction) => {
         try {
             const { email } = req.body ?? {};
-            if (!email) throw new AppError('email is required', 400);
+            if (!email) throw new AppError('notification is required', 400);
             await this.authService.sendOtp({ email });
             res.status(200).json({message:'user otp sent successfully',success:true});
         }catch (error){
@@ -30,7 +30,7 @@ class AuthController {
     verifyAccount = async (req: Request, res: Response, next:NextFunction) => {
         try {
             const { email, code } = req.body ?? {};
-            if (!email || !code) throw new AppError('email and code are required', 400);
+            if (!email || !code) throw new AppError('notification and code are required', 400);
             const user = await this.authService.verifyAccount({ email, code });
             res.status(200).json({message:'user verification success',success:true,data:user});
         }catch (error){
