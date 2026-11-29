@@ -4,7 +4,7 @@ import {s3CloudProvider} from "../../../lib/cloud/init";
 import * as fs from "node:fs";
 import {AppError} from "../../../lib/error/error";
 
-class UserService{
+export class UserService{
     private readonly cloudProvider :ICloudProvider = s3CloudProvider;
     private readonly userRepository = userRepository
 

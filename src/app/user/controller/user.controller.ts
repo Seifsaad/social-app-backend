@@ -2,7 +2,7 @@ import {NextFunction,Request,Response} from "express";
 import userService from "../service/user.service";
 import {AppError} from "../../../lib/error/error";
 
-class UserController{
+export class UserController{
     private readonly userService = userService;
 
     uploadProfilePicture =async (req:Request, res:Response,next:NextFunction)=>{
