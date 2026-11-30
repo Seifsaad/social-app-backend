@@ -14,7 +14,6 @@ import {comparePassword, hashedPassword} from "../utils/hash";
 import {cacheProvider} from "../../../lib/cache/init";
 import {toSeconds} from "../../../pkg/utils/time";
 import {INotificationProvider} from "../../../pkg/notification/notification.interface";
-import {mailjetProvider} from "../../../lib/email/init";
 import {UserRepository} from "../../user/repository/user.repository";
 import {AppError} from "../../../lib/error/error";
 import {invalidCode, invalidPassword, otpExpired} from "../errors";
@@ -24,15 +23,19 @@ import {Provider} from "../enum/enum";
 import jwt from "jsonwebtoken";
 import {env} from "../../../lib/config/env";
 import {TUserPayload} from "../../../lib/interface/userPayload.interface";
+import {TOKENS} from "../../../lib/di/tokens";
+import {inject, injectable} from "tsyringe";
 
-class AuthService {
+@injectable()
+export class AuthService {
     private twoStepVerificationKey = '2-step-verification';
     private sendOtpKey = 'otp:';
-    private readonly userRepository: UserRepository = userRepository;
-    private readonly mailProvider: INotificationProvider
 
-    constructor() {
-        this.mailProvider = mailjetProvider
+    // private readonly mailProvider: INotificationProvider
+
+    constructor(@inject(TOKENS.MailjetProvider) private readonly mailProvider: INotificationProvider,
+                @inject(TOKENS.UserRepository) private readonly userRepository: UserRepository) {
+        // this.mailProvider = mailjetProvider
     }
 
     private verifyUserOtp = async (email: string, code: string, preCheck?: (user: userDocument) => void) => {
@@ -166,5 +169,4 @@ class AuthService {
 
 }
 
-export default new AuthService()
 

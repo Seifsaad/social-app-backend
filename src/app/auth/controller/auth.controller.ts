@@ -1,10 +1,13 @@
 import {NextFunction,Request,Response} from "express";
-import authService from "../service/auth.service";
+import  {AuthService} from "../service/auth.service";
 import {AppError} from "../../../lib/error/error";
+import {inject, injectable} from "tsyringe";
+import {TOKENS} from "../../../lib/di/tokens";
 
-class AuthController {
-    private authService = authService;
-    constructor() {
+@injectable()
+export class AuthController {
+
+    constructor(@inject(TOKENS.AuthService)private readonly authService: AuthService) {
     }
 
     register = async (req: Request, res: Response,next:NextFunction) => {
@@ -40,4 +43,3 @@ class AuthController {
 
 }
 
-export default new AuthController();

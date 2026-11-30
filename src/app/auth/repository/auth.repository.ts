@@ -1,4 +1,7 @@
+import {inject, injectable} from "tsyringe";
+import {TOKENS} from "../../../lib/di/tokens";
 
-class AuthRepository{
+@injectable()
+export class AuthRepository{
 
 }

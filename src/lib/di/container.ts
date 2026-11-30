@@ -9,28 +9,33 @@ import {TOKENS} from "./tokens";
 import {cacheProvider} from "../cache/init";
 import {mailjetProvider, nodemailerProvider} from "../email/init";
 import {s3CloudProvider} from "../cloud/init";
-import {FirebaseProvider} from "../../pkg/notification/firebase";
+import {AuthService} from "../../app/auth/service/auth.service";
+import {AuthController} from "../../app/auth/controller/auth.controller";
+import {AuthRepository} from "../../app/auth/repository/auth.repository";
+
 
 //service
 container.registerSingleton(TOKENS.UserService, UserService);
 container.registerSingleton(TOKENS.PostService, PostService);
+container.registerSingleton(TOKENS.AuthService, AuthService);
 
 
 //controller
 container.registerSingleton(TOKENS.UserController, UserController);
 container.registerSingleton(TOKENS.PostController, PostController);
+container.registerSingleton(TOKENS.AuthController, AuthController);
+
 
 //repository
 container.registerSingleton(TOKENS.UserRepository, UserRepository);
 container.registerSingleton(TOKENS.PostRepository, PostRepository);
+container.registerSingleton(TOKENS.AuthRepository,AuthRepository );
 
 //utils
-// container.registerSingleton(TOKENS.CacheProvider, cacheProvider );
-// container.registerSingleton(TOKENS.CloudProvider, s3CloudProvider );
-// container.registerSingleton(TOKENS.NodeMailerProvider, nodemailerProvider );
-// container.registerSingleton(TOKENS.MailjetProvider, mailjetProvider );
-// container.registerSingleton(TOKENS.FirebaseProvider,  );
-
+container.registerInstance(TOKENS.CacheProvider, cacheProvider )
+container.registerInstance(TOKENS.S3CloudProvider, s3CloudProvider );
+container.registerInstance(TOKENS.NodeMailerProvider, nodemailerProvider );
+container.registerInstance(TOKENS.MailjetProvider, mailjetProvider );
 
 
 

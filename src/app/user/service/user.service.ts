@@ -1,12 +1,17 @@
 import {ICloudProvider} from "../../../pkg/cloud/cloud.interface";
-import userRepository from "../repository/user.repository";
-import {s3CloudProvider} from "../../../lib/cloud/init";
+import userRepository, {UserRepository} from "../repository/user.repository";
 import * as fs from "node:fs";
 import {AppError} from "../../../lib/error/error";
+import {inject, injectable} from "tsyringe";
+import {TOKENS} from "../../../lib/di/tokens";
 
+@injectable()
 export class UserService{
-    private readonly cloudProvider :ICloudProvider = s3CloudProvider;
-    private readonly userRepository = userRepository
+    constructor(@inject(TOKENS.UserRepository) private readonly userRepository: UserRepository,
+                @inject(TOKENS.S3CloudProvider) private readonly cloudProvider:ICloudProvider) {
+    }
+    // private readonly cloudProvider :ICloudProvider = s3CloudProvider;
+    // private readonly userRepository = userRepository
 
     uploadProfilePicture= async (file: Express.Multer.File,userId:string)=>{
         file.buffer = fs.readFileSync(file.path);
@@ -28,4 +33,3 @@ export class UserService{
     }
 }
 
-export default new UserService();

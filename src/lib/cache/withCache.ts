@@ -1,6 +1,10 @@
-import {cacheProvider} from "./init";
 import {NextFunction, Request, Response} from "express";
+import container from "../di/container";
+import {TOKENS} from "../di/tokens";
+import {ICacheProvider} from "../../pkg/cache/cache.interface";
 
+
+const cacheProvider = container.resolve<ICacheProvider>(TOKENS.CacheProvider)
 export function withCache(ttl = 3600) {
     return async (req: Request, res: Response, next: NextFunction) => {
         let key = `${req.method}:${req.originalUrl}`
