@@ -1,34 +1,43 @@
-import {model, Schema, Types} from "mongoose";
+import {HydratedDocument, model, Schema} from "mongoose";
+import {IPost} from "../interface/post.interface";
 
-export interface IPost {
-    content: string,
-    userId: Types.ObjectId,
-    commentsCount: number,
-    reactionsCount: number,
-    allowsComments: boolean,
-}
+export type postDocument = HydratedDocument<IPost>;
 
-const schema = new Schema<IPost>({
-    content: {
-        type: String,
-        required: true,
-        trim: true,
-        minlength: 1,
-        maxlength: 200,
+const schema = new Schema<IPost>(
+    {
+        content: {
+            type: String,
+            required: true,
+            trim: true,
+            minlength: 1,
+            maxlength: 2000,
+        },
+        userId: {
+            type: Schema.Types.ObjectId,
+            ref: "User",
+            required: true,
+            index: true,
+        },
+        attachmentPath: {
+            type: String,
+        },
+        commentCounts: {
+            type: Number,
+            default: 0,
+        },
+        reactionCounts: {
+            type: Number,
+            default: 0,
+        },
+        isDeleted: {
+            type: Boolean,
+            default: false,
+            index: true,
+        },
     },
-    userId: {
-        type: Types.ObjectId,
-        ref: 'User',
-        required: true,
-    },
-    commentsCount: {
-        type: Number,
-        default: 0,
-    },
-    reactionsCount: {
-        type: Number,
-        default: 0,
-    },
-});
+    {
+        timestamps: true,
+    }
+);
 
-export const Post = model('Post', schema);
+export const Post = model<IPost>("Post", schema);
