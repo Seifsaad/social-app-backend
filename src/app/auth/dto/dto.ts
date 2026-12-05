@@ -31,3 +31,21 @@ export interface VerifyToLoginDto{
     email: string;
     code: string;
 }
+
+export interface GoogleLoginDto {
+    idToken: string;
+}
+
+export interface RefreshTokenDto {
+    refreshToken?: string;
+}
+
+export interface ForgotPasswordDto {
+    email: string;
+}
+
+export interface ResetPasswordDto {
+    email: string;
+    code: string;
+    newPassword: string;
+}

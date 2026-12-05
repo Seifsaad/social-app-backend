@@ -1,172 +1,247 @@
+import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
+import {inject, injectable} from "tsyringe";
 import {
     Enable2StepVerificationDto,
+    ForgotPasswordDto,
     LoginDto,
     RegisterDto,
+    ResetPasswordDto,
     SendOtpDto,
     VerifyAccountDto,
     VerifyToLoginDto,
 } from "../dto/dto";
-import userRepository from "../../user/repository/user.repository";
+import {Provider} from "../enum/enum";
+import {
+    googleAuthFailed,
+    invalidCode,
+    invalidPassword,
+    invalidRefreshToken,
+    otpExpired,
+    tooManyAttempts,
+} from "../errors";
+import {AuthRepository} from "../repository/auth.repository";
+import {comparePassword, hashedPassword} from "../utils/hash";
+import {generateAccessToken, generateRefreshToken} from "../utils/token";
 import {userAlreadyExist, userAlreadyVerified, userNotExist, userNotVerified} from "../../user/errors";
 import {userDocument} from "../../user/model/user.model";
-import {generateOtpCode} from "../../../lib/utils/otp";
-import {comparePassword, hashedPassword} from "../utils/hash";
-import {cacheProvider} from "../../../lib/cache/init";
-import {toSeconds} from "../../../pkg/utils/time";
-import {INotificationProvider} from "../../../pkg/notification/notification.interface";
-import {UserRepository} from "../../user/repository/user.repository";
-import {AppError} from "../../../lib/error/error";
-import {invalidCode, invalidPassword, otpExpired} from "../errors";
-import {generateAccessToken, generateRefreshToken} from "../utils/token";
-import {verifyGoogleToken} from "../../../lib/utils/google-auth";
-import {Provider} from "../enum/enum";
-import jwt from "jsonwebtoken";
 import {env} from "../../../lib/config/env";
-import {TUserPayload} from "../../../lib/interface/userPayload.interface";
 import {TOKENS} from "../../../lib/di/tokens";
-import {inject, injectable} from "tsyringe";
+import {TUserPayload} from "../../../lib/interface/userPayload.interface";
+import {verifyGoogleToken} from "../../../lib/utils/google-auth";
+import {generateOtpCode} from "../../../lib/utils/otp";
+import {ICacheProvider} from "../../../pkg/cache/cache.interface";
+import {INotificationProvider} from "../../../pkg/notification/notification.interface";
+import {toSeconds} from "../../../pkg/utils/time";
 
 @injectable()
 export class AuthService {
-    private twoStepVerificationKey = '2-step-verification';
-    private sendOtpKey = 'otp:';
+    private readonly sendOtpKey = 'otp:';
+    private readonly resetPasswordKey = 'reset-pwd:';
 
-    // private readonly mailProvider: INotificationProvider
+    constructor(
+        @inject(TOKENS.MailjetProvider) private readonly mailProvider: INotificationProvider,
+        @inject(TOKENS.AuthRepository) private readonly authRepository: AuthRepository,
+        @inject(TOKENS.CacheProvider) private readonly cacheProvider: ICacheProvider,
+    ) {}
 
-    constructor(@inject(TOKENS.MailjetProvider) private readonly mailProvider: INotificationProvider,
-                @inject(TOKENS.UserRepository) private readonly userRepository: UserRepository) {
-        // this.mailProvider = mailjetProvider
+    private sanitizeUser(user: userDocument | null) {
+        if (!user) return null;
+        const { password: _password, ...safeUser } = user.toObject();
+        return safeUser;
     }
 
-    private verifyUserOtp = async (email: string, code: string, preCheck?: (user: userDocument) => void) => {
-        const user = await this.userRepository.findByEmail(email);
+    private async cacheAndSendOtp(
+        user: userDocument,
+        email: string,
+        subject: string,
+        messagePrefix: string,
+        keyPrefix = this.sendOtpKey,
+    ) {
+        const code = generateOtpCode();
+        await this.cacheProvider.set(`${keyPrefix}${user._id.toString()}`, code, toSeconds(3, 'minutes'));
+        await this.mailProvider.send(email, subject, `<h3>${messagePrefix} ${code}</h3>`);
+    }
+
+    private async verifyUserOtp(
+        email: string,
+        code: string,
+        preCheck?: (user: userDocument) => void,
+        keyPrefix = this.sendOtpKey,
+    ) {
+        const user = await this.authRepository.findActiveByEmail(email);
         if (!user) throw userNotExist;
         preCheck?.(user);
-        const cacheKey = `${this.sendOtpKey}${user._id.toString()}`;
-        const cacheCode = await cacheProvider.get(cacheKey);
+        const cacheKey = `${keyPrefix}${user._id.toString()}`;
+        const cacheCode = await this.cacheProvider.get(cacheKey);
         if (!cacheCode) throw otpExpired;
         if (cacheCode !== code) throw invalidCode;
-        return {user, cacheKey};
+        return { user, cacheKey };
     }
 
-    private issueTokens = async (user: userDocument) => {
+    private async issueTokens(user: userDocument) {
         const jti = crypto.randomUUID();
-        const accessToken = generateAccessToken({id: user._id, name: user.userName});
-        const refreshToken = generateRefreshToken({jti: jti, id: user._id, name: user.userName});
-        await cacheProvider.set(`refreshToken:${jti}`, jti, toSeconds(7, 'days'));
-        return {accessToken, refreshToken};
+        const accessToken = generateAccessToken({ id: user._id, name: user.userName });
+        const refreshToken = generateRefreshToken({ jti, id: user._id, name: user.userName });
+        await this.cacheProvider.set(`refreshToken:${jti}`, jti, toSeconds(7, 'days'));
+        return { accessToken, refreshToken };
     }
 
     register = async (registerDto: RegisterDto) => {
-        const userExist = await this.userRepository.findByEmail(registerDto.email)
+        const userExist = await this.authRepository.findActiveByEmail(registerDto.email);
         if (userExist) throw userAlreadyExist;
-        registerDto.password = await hashedPassword(registerDto.password);
-        const createUser = await this.userRepository.create(registerDto)
-        console.log(createUser)
-        const code = generateOtpCode()
-        // await otpRepository.createOTP({
-        //     code: code, notification: userData.notification, expiresAt: new Date(Date.now() + toMs(5, 'minutes')),
-        // })
-        await cacheProvider.set(`${this.sendOtpKey}${createUser._id.toString()}`, code, toSeconds(3, 'minutes'))
-        await this.mailProvider.send(registerDto.email, `verification code`, `<h1>Your verification code is ${code}</h1>`)
-        return createUser
+        const passwordHash = await hashedPassword(registerDto.password);
+        const createdUser = await this.authRepository.create({
+            ...registerDto,
+            password: passwordHash,
+        });
+        await this.cacheAndSendOtp(
+            createdUser,
+            registerDto.email,
+            'Verification Code',
+            'Your verification code is',
+        );
+        return this.sanitizeUser(createdUser);
     }
 
-    verifyAccount = async (varifyAccountDto: VerifyAccountDto) => {
-        const {cacheKey} = await this.verifyUserOtp(varifyAccountDto.email, varifyAccountDto.code, (user) => {
-            if (user.isVerified === true) throw userAlreadyVerified;
-        });
-        const updatedUser = await this.userRepository.update({email: varifyAccountDto.email}, {isVerified: true});
-        await cacheProvider.del(cacheKey);
-        return updatedUser;
+    verifyAccount = async (verifyAccountDto: VerifyAccountDto) => {
+        const { cacheKey } = await this.verifyUserOtp(
+            verifyAccountDto.email,
+            verifyAccountDto.code,
+            (user) => {
+                if (user.isVerified === true) throw userAlreadyVerified;
+            },
+        );
+        const updatedUser = await this.authRepository.markVerified(verifyAccountDto.email);
+        await this.cacheProvider.del(cacheKey);
+        return this.sanitizeUser(updatedUser);
     }
 
     enable2stepVerification = async (enable2StepDto: Enable2StepVerificationDto) => {
-        const {user, cacheKey} = await this.verifyUserOtp(enable2StepDto.email, enable2StepDto.code);
-        const updatedUser = await this.userRepository.update({email: user.email}, {twoStepsVerification: true});
-        await cacheProvider.del(cacheKey);
-        return updatedUser;
+        const { user, cacheKey } = await this.verifyUserOtp(enable2StepDto.email, enable2StepDto.code);
+        const updatedUser = await this.authRepository.enableTwoStep(user.email);
+        await this.cacheProvider.del(cacheKey);
+        return this.sanitizeUser(updatedUser);
     }
 
     verifyToLogin = async (verifyToLoginDto: VerifyToLoginDto) => {
-        const {user, cacheKey} = await this.verifyUserOtp(verifyToLoginDto.email, verifyToLoginDto.code);
+        const { user, cacheKey } = await this.verifyUserOtp(verifyToLoginDto.email, verifyToLoginDto.code);
         const tokens = await this.issueTokens(user);
-        await cacheProvider.del(cacheKey);
+        await this.cacheProvider.del(cacheKey);
         return tokens;
     }
 
-     login=async(loginDto:LoginDto)=> {
-        let cachedTries = await cacheProvider.get(`login-tries:${loginDto.email}:login`);
-        if (cachedTries === "0") throw new AppError("too many tries", 429)
-        const user = await userRepository.findByEmail(loginDto.email);
+    login = async (loginDto: LoginDto) => {
+        const triesKey = `login-tries:${loginDto.email}:login`;
+        const cachedTries = await this.cacheProvider.get(triesKey);
+        if (cachedTries === "0") throw tooManyAttempts;
+
+        const user = await this.authRepository.findActiveByEmail(loginDto.email);
         if (!user) throw userNotExist;
         if (!user.isVerified) throw userNotVerified;
-        const match = await comparePassword(loginDto.password, user['password'])
-        if (!match) throw invalidPassword;
-        // if (user.twoStepsVerification === true) {
-        //     const code = generateOtpCode();
-        //     await cacheProvider.set(`otp:${notification}`, code, toSeconds(3, 'minutes'));
-        //     await mailjetProvider.sendEmail(notification, '2 steps verification notification code', `<h3>Your OTP to login is ${code}</h3>`)
-        //     return;
-        // }
-        const {accessToken, refreshToken} = await this.issueTokens(user);
-        let cachedTTL = await cacheProvider.ttl(`login-tries:${loginDto.email}:login`);
-        cachedTries = cachedTries ?? 4;
-        const ttl = cachedTTL === -2 ? toSeconds(3, 'minutes') : cachedTTL;
-        await cacheProvider.set(`login-tries:${loginDto.email}:login`, String(+cachedTries - 1), ttl);
-        return {accessToken, refreshToken};
+
+        const match = await comparePassword(loginDto.password, user.password);
+        if (!match) {
+            const cachedTTL = await this.cacheProvider.ttl(triesKey);
+            const remaining = cachedTries ?? '4';
+            const ttl = cachedTTL <= 0 ? toSeconds(3, 'minutes') : cachedTTL;
+            await this.cacheProvider.set(triesKey, String(Math.max(0, Number(remaining) - 1)), ttl);
+            throw invalidPassword;
+        }
+
+        await this.cacheProvider.del(triesKey);
+
+        if (user.twoStepsVerification === true) {
+            await this.cacheAndSendOtp(
+                user,
+                user.email,
+                '2-Step Verification Code',
+                'Your OTP to login is',
+            );
+            return { twoStepRequired: true as const };
+        }
+
+        const tokens = await this.issueTokens(user);
+        return { twoStepRequired: false as const, ...tokens };
     }
 
-    sendOtp=async(sendOtpDto:SendOtpDto )=> {
-        const user = await this.userRepository.findByEmail(sendOtpDto.email);
+    sendOtp = async (sendOtpDto: SendOtpDto) => {
+        const user = await this.authRepository.findActiveByEmail(sendOtpDto.email);
         if (!user) throw userNotExist;
-        // await otpRepository.deleteOTPsByEmail(notification)
-        const code = generateOtpCode()
-        // await otpRepository.createOTP({
-        //     code: code,
-        //     notification: notification,
-        //     expiresAt: Date.now() + toMs(3, 'minutes'),
-        // })
-        await cacheProvider.set(`${this.sendOtpKey}${user._id.toString()}`, code, toSeconds(3, 'minutes'))
-        await this.mailProvider.send(sendOtpDto.email, 'new otp', `<p>your new otp is ${code}</p>`)
-
+        await this.cacheAndSendOtp(user, sendOtpDto.email, 'New OTP', 'Your new OTP is');
     }
 
+    loginWithGoogle = async (idToken: string) => {
+        const payload = await verifyGoogleToken(idToken);
+        if (!payload?.email) throw googleAuthFailed;
 
-
-
-     loginWithGoogle=async(idToken:string)=> {
-        const payload = await verifyGoogleToken(idToken)
-        if (!payload) throw new AppError('no payload provided',400)
-        const user = await this.userRepository.findByEmail(payload?.email as string);
-        if (user) {
-            return generateAccessToken({
-                id: user._id,
-                email: user.email,
-            })
+        let user = await this.authRepository.findActiveByEmail(payload.email);
+        if (!user) {
+            user = await this.authRepository.create({
+                userName: payload.name ?? payload.email.split('@')[0],
+                email: payload.email,
+                provider: Provider.GOOGLE,
+                isVerified: true,
+            });
         }
-        const createUser = await this.userRepository.create({
-            userName: payload.name,
-            email: payload.email,
-            provider: Provider.GOOGLE,
-            isVerified: true,
-        })
-        return generateAccessToken({
-            id: createUser._id,
-            email: createUser.email
-        })
+
+        return this.issueTokens(user);
     }
 
-    refreshTokenFn =async(token:string)=> {
-        const payload = jwt.verify(token,env.jwt.refreshSecret) as TUserPayload
-        const accessToken = generateAccessToken({sub: payload.sub, userName: payload.userName});
-        const refreshToken = generateRefreshToken({sub: payload.sub, userName: payload.userName});
-        return {
-            accessToken,
-            refreshToken
+    refreshTokenFn = async (token: string) => {
+        let payload: TUserPayload;
+        try {
+            payload = jwt.verify(token, env.jwt.refreshSecret) as TUserPayload;
+        } catch {
+            throw invalidRefreshToken;
+        }
+
+        if (!payload.jti || !payload.id) throw invalidRefreshToken;
+
+        const refreshKey = `refreshToken:${payload.jti}`;
+        const storedJti = await this.cacheProvider.get(refreshKey);
+        if (!storedJti) throw invalidRefreshToken;
+
+        const user = await this.authRepository.findActiveById(String(payload.id));
+        if (!user) throw userNotExist;
+
+        await this.cacheProvider.del(refreshKey);
+        return this.issueTokens(user);
+    }
+
+    logout = async (refreshToken?: string) => {
+        if (!refreshToken) return;
+        try {
+            const payload = jwt.verify(refreshToken, env.jwt.refreshSecret) as TUserPayload;
+            if (payload.jti) {
+                await this.cacheProvider.del(`refreshToken:${payload.jti}`);
+            }
+        } catch {
+            // Ignore expired/invalid refresh tokens on logout; cookies will still be cleared
         }
     }
 
+    forgotPassword = async (forgotPasswordDto: ForgotPasswordDto) => {
+        const user = await this.authRepository.findActiveByEmail(forgotPasswordDto.email);
+        if (!user) throw userNotExist;
+        await this.cacheAndSendOtp(
+            user,
+            user.email,
+            'Password Reset OTP',
+            'Your password reset OTP is',
+            this.resetPasswordKey,
+        );
+    }
+
+    resetPassword = async (resetPasswordDto: ResetPasswordDto) => {
+        const { user, cacheKey } = await this.verifyUserOtp(
+            resetPasswordDto.email,
+            resetPasswordDto.code,
+            undefined,
+            this.resetPasswordKey,
+        );
+        const newHashedPassword = await hashedPassword(resetPasswordDto.newPassword);
+        await this.authRepository.updatePassword(user.email, newHashedPassword);
+        await this.cacheProvider.del(cacheKey);
+    }
 }
-
-
