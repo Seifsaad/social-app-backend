@@ -40,6 +40,7 @@ const schema  = new Schema<IUser>({
         default: false,
     },
     profilePicturePath:String,
+    FCMTokens:[String],
     isVerified: {
         type: Boolean,
         default: false,

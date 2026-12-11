@@ -4,7 +4,9 @@ import {inject, injectable} from "tsyringe";
 import {
     Enable2StepVerificationDto,
     ForgotPasswordDto,
+    GoogleLoginDto,
     LoginDto,
+    LogoutDto,
     RegisterDto,
     ResetPasswordDto,
     SendOtpDto,
@@ -79,6 +81,12 @@ export class AuthService {
         return { user, cacheKey };
     }
 
+    private async registerFcmToken(userId: string, fcmToken?: string) {
+        const trimmed = fcmToken?.trim();
+        if (!trimmed) return;
+        await this.authRepository.addFcmToken(userId, trimmed);
+    }
+
     private async issueTokens(user: userDocument) {
         const jti = crypto.randomUUID();
         const accessToken = generateAccessToken({ id: user._id, name: user.userName });
@@ -126,6 +134,7 @@ export class AuthService {
 
     verifyToLogin = async (verifyToLoginDto: VerifyToLoginDto) => {
         const { user, cacheKey } = await this.verifyUserOtp(verifyToLoginDto.email, verifyToLoginDto.code);
+        await this.registerFcmToken(user._id.toString(), verifyToLoginDto.fcmToken);
         const tokens = await this.issueTokens(user);
         await this.cacheProvider.del(cacheKey);
         return tokens;
@@ -148,7 +157,6 @@ export class AuthService {
             await this.cacheProvider.set(triesKey, String(Math.max(0, Number(remaining) - 1)), ttl);
             throw invalidPassword;
         }
-
         await this.cacheProvider.del(triesKey);
 
         if (user.twoStepsVerification === true) {
@@ -161,6 +169,7 @@ export class AuthService {
             return { twoStepRequired: true as const };
         }
 
+        await this.registerFcmToken(user._id.toString(), loginDto.fcmToken);
         const tokens = await this.issueTokens(user);
         return { twoStepRequired: false as const, ...tokens };
     }
@@ -171,8 +180,8 @@ export class AuthService {
         await this.cacheAndSendOtp(user, sendOtpDto.email, 'New OTP', 'Your new OTP is');
     }
 
-    loginWithGoogle = async (idToken: string) => {
-        const payload = await verifyGoogleToken(idToken);
+    loginWithGoogle = async (googleLoginDto: GoogleLoginDto) => {
+        const payload = await verifyGoogleToken(googleLoginDto.idToken);
         if (!payload?.email) throw googleAuthFailed;
 
         let user = await this.authRepository.findActiveByEmail(payload.email);
@@ -185,6 +194,7 @@ export class AuthService {
             });
         }
 
+        await this.registerFcmToken(user._id.toString(), googleLoginDto.fcmToken);
         return this.issueTokens(user);
     }
 
@@ -209,10 +219,15 @@ export class AuthService {
         return this.issueTokens(user);
     }
 
-    logout = async (refreshToken?: string) => {
-        if (!refreshToken) return;
+    logout = async (userId?: string, logoutDto?: LogoutDto) => {
+        const trimmedFcm = logoutDto?.fcmToken?.trim();
+        if (userId && trimmedFcm) {
+            await this.authRepository.removeFcmToken(userId, trimmedFcm);
+        }
+
+        if (!logoutDto?.refreshToken) return;
         try {
-            const payload = jwt.verify(refreshToken, env.jwt.refreshSecret) as TUserPayload;
+            const payload = jwt.verify(logoutDto.refreshToken, env.jwt.refreshSecret) as TUserPayload;
             if (payload.jti) {
                 await this.cacheProvider.del(`refreshToken:${payload.jti}`);
             }

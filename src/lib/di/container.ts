@@ -7,7 +7,7 @@ import {PostController} from "../../app/post/controller/post.controller";
 import {PostRepository} from "../../app/post/repository/post.repository";
 import {TOKENS} from "./tokens";
 import {cacheProvider} from "../cache/init";
-import {mailjetProvider, nodemailerProvider} from "../email/init";
+import {firebaseProvider, mailjetProvider, nodemailerProvider} from "../notification/init";
 import {s3CloudProvider} from "../cloud/init";
 import {AuthService} from "../../app/auth/service/auth.service";
 import {AuthController} from "../../app/auth/controller/auth.controller";
@@ -36,6 +36,7 @@ container.registerInstance(TOKENS.CacheProvider, cacheProvider )
 container.registerInstance(TOKENS.S3CloudProvider, s3CloudProvider );
 container.registerInstance(TOKENS.NodeMailerProvider, nodemailerProvider );
 container.registerInstance(TOKENS.MailjetProvider, mailjetProvider );
+container.registerInstance(TOKENS.FirebaseProvider, firebaseProvider );
 
 
 

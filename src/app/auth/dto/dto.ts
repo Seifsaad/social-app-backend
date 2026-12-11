@@ -11,6 +11,7 @@ export interface RegisterDto{
 export interface LoginDto{
     email: string;
     password: string;
+    fcmToken?: string;
 }
 
 export interface SendOtpDto{
@@ -30,14 +31,21 @@ export interface Enable2StepVerificationDto{
 export interface VerifyToLoginDto{
     email: string;
     code: string;
+    fcmToken?: string;
 }
 
 export interface GoogleLoginDto {
     idToken: string;
+    fcmToken?: string;
 }
 
 export interface RefreshTokenDto {
     refreshToken?: string;
+}
+
+export interface LogoutDto {
+    refreshToken?: string;
+    fcmToken?: string;
 }
 
 export interface ForgotPasswordDto {

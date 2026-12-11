@@ -28,4 +28,12 @@ export class AuthRepository extends AbstractRepository<IUser> {
     async updatePassword(email: string, hashedPassword: string): Promise<userDocument | null> {
         return this.update({ email }, { password: hashedPassword });
     }
+
+    async addFcmToken(userId: string, fcmToken: string): Promise<userDocument | null> {
+        return this.update({ _id: userId }, { $addToSet: { FCMTokens: fcmToken } });
+    }
+
+    async removeFcmToken(userId: string, fcmToken: string): Promise<userDocument | null> {
+        return this.update({ _id: userId }, { $pull: { FCMTokens: fcmToken } });
+    }
 }

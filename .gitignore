@@ -1,1 +1,6 @@
 .env
+/node_modules
+/.idea
+/dist
+/src/lib/config/*.json
+src/lib/config/social-app-afb66-firebase-adminsdk-fbsvc-b3a20a92ad.json

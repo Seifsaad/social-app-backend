@@ -13,7 +13,7 @@ export class AuthController {
         try {
             const { userName, email, password } = req.body ?? {};
             if (!userName || !email || !password) {
-                throw new AppError('userName, email and password are required', 400);
+                throw new AppError('userName, notification and password are required', 400);
             }
             const user = await this.authService.register(req.body);
             res.status(201).json({ message: 'user created successfully', success: true, data: user });
@@ -25,7 +25,7 @@ export class AuthController {
     sendOtp = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { email } = req.body ?? {};
-            if (!email) throw new AppError('email is required', 400);
+            if (!email) throw new AppError('notification is required', 400);
             await this.authService.sendOtp({ email });
             res.status(200).json({ message: 'user otp sent successfully', success: true });
         } catch (error) {
@@ -36,7 +36,7 @@ export class AuthController {
     verifyAccount = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { email, code } = req.body ?? {};
-            if (!email || !code) throw new AppError('email and code are required', 400);
+            if (!email || !code) throw new AppError('notification and code are required', 400);
             const user = await this.authService.verifyAccount({ email, code });
             res.status(200).json({ message: 'user verification success', success: true, data: user });
         } catch (error) {
@@ -46,9 +46,9 @@ export class AuthController {
 
     login = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const { email, password } = req.body ?? {};
+            const { email, password, fcmToken } = req.body ?? {};
             if (!email || !password) throw new AppError('email and password are required', 400);
-            const result = await this.authService.login({ email, password });
+            const result = await this.authService.login({ email, password, fcmToken });
 
             if (result.twoStepRequired) {
                 res.status(200).json({
@@ -72,9 +72,9 @@ export class AuthController {
 
     verifyToLogin = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const { email, code } = req.body ?? {};
+            const { email, code, fcmToken } = req.body ?? {};
             if (!email || !code) throw new AppError('email and code are required', 400);
-            const tokens = await this.authService.verifyToLogin({ email, code });
+            const tokens = await this.authService.verifyToLogin({ email, code, fcmToken });
             setCookies(res, tokens.accessToken, tokens.refreshToken);
             res.status(200).json({
                 message: 'user logged in successfully',
@@ -89,7 +89,7 @@ export class AuthController {
     enable2StepVerification = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { email, code } = req.body ?? {};
-            if (!email || !code) throw new AppError('email and code are required', 400);
+            if (!email || !code) throw new AppError('notification and code are required', 400);
             const user = await this.authService.enable2stepVerification({ email, code });
             res.status(200).json({
                 message: '2-step verification enabled successfully',
@@ -103,9 +103,9 @@ export class AuthController {
 
     loginWithGoogle = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const { idToken } = req.body ?? {};
+            const { idToken, fcmToken } = req.body ?? {};
             if (!idToken) throw new AppError('idToken is required', 400);
-            const tokens = await this.authService.loginWithGoogle(idToken);
+            const tokens = await this.authService.loginWithGoogle({ idToken, fcmToken });
             setCookies(res, tokens.accessToken, tokens.refreshToken);
             res.status(200).json({
                 message: 'google login successful',
@@ -136,7 +136,9 @@ export class AuthController {
     logout = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const token = req.cookies?.refresh_token || req.body?.refreshToken;
-            await this.authService.logout(token);
+            const { fcmToken } = req.body ?? {};
+            const userId = req.user?.id ? String(req.user.id) : undefined;
+            await this.authService.logout(userId, { refreshToken: token, fcmToken });
             clearCookies(res);
             res.status(200).json({ message: 'logged out successfully', success: true });
         } catch (error) {
@@ -147,7 +149,7 @@ export class AuthController {
     forgotPassword = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { email } = req.body ?? {};
-            if (!email) throw new AppError('email is required', 400);
+            if (!email) throw new AppError('notification is required', 400);
             await this.authService.forgotPassword({ email });
             res.status(200).json({ message: 'password reset otp sent successfully', success: true });
         } catch (error) {
@@ -159,7 +161,7 @@ export class AuthController {
         try {
             const { email, code, newPassword } = req.body ?? {};
             if (!email || !code || !newPassword) {
-                throw new AppError('email, code and newPassword are required', 400);
+                throw new AppError('notification, code and newPassword are required', 400);
             }
             await this.authService.resetPassword({ email, code, newPassword });
             res.status(200).json({ message: 'password reset successfully', success: true });

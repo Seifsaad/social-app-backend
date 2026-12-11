@@ -3,10 +3,12 @@ import {multerUploadSingle} from "../../lib/media/multer";
 import {UserController} from "./controller/user.controller";
 import container from "../../lib/di/container";
 import {TOKENS} from "../../lib/di/tokens";
+import {validate} from "../../lib/validation/validate";
+import {generatePresignedUrlSchema} from "./user.validation";
 
 export const userRouter = Router();
 
 const userController = container.resolve<UserController>(TOKENS.UserController);
 userRouter.post('/upload-profile-pic',multerUploadSingle( 'pp'),userController.uploadProfilePicture)
 userRouter.delete('/delete-profile-pic',userController.deleteProfilePic)
-userRouter.post('/get-presigned-url',userController.generatePresignedUrl)
+userRouter.post('/get-presigned-url', validate({body: generatePresignedUrlSchema}), userController.generatePresignedUrl)
