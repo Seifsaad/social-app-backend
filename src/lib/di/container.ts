@@ -12,6 +12,9 @@ import {s3CloudProvider} from "../cloud/init";
 import {AuthService} from "../../app/auth/service/auth.service";
 import {AuthController} from "../../app/auth/controller/auth.controller";
 import {AuthRepository} from "../../app/auth/repository/auth.repository";
+import {BlockListRepository} from "../../app/user/repository/block-list.repository";
+import {FriendListRepository} from "../../app/user/repository/friend-list.repository";
+import {FriendRequestRepository} from "../../app/user/repository/friend-request.repository";
 
 
 //service
@@ -30,6 +33,10 @@ container.registerSingleton(TOKENS.AuthController, AuthController);
 container.registerSingleton(TOKENS.UserRepository, UserRepository);
 container.registerSingleton(TOKENS.PostRepository, PostRepository);
 container.registerSingleton(TOKENS.AuthRepository,AuthRepository );
+container.registerSingleton(TOKENS.BlockListRepository, BlockListRepository);
+container.registerSingleton(TOKENS.FriendListRepository, FriendListRepository);
+container.registerSingleton(TOKENS.FriendRequestRepository, FriendRequestRepository);
+
 
 //utils
 container.registerInstance(TOKENS.CacheProvider, cacheProvider )

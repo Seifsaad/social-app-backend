@@ -4,32 +4,68 @@ import * as fs from "node:fs";
 import {AppError} from "../../../lib/error/error";
 import {inject, injectable} from "tsyringe";
 import {TOKENS} from "../../../lib/di/tokens";
+import {FriendRequestRepository} from "../repository/friend-request.repository";
+import {FriendListRepository} from "../repository/friend-list.repository";
+import {BlockListRepository} from "../repository/block-list.repository";
 
 @injectable()
-export class UserService{
+export class UserService {
     constructor(@inject(TOKENS.UserRepository) private readonly userRepository: UserRepository,
-                @inject(TOKENS.S3CloudProvider) private readonly cloudProvider:ICloudProvider) {
+                @inject(TOKENS.S3CloudProvider) private readonly cloudProvider: ICloudProvider,
+                @inject(TOKENS.FriendRequestRepository) private readonly friendRequestRepository: FriendRequestRepository,
+                @inject(TOKENS.FriendListRepository) private readonly friendListRepository: FriendListRepository,
+                @inject(TOKENS.BlockListRepository) private readonly blockListRepository: BlockListRepository,
+    ) {
     }
+
     // private readonly cloudProvider :ICloudProvider = s3CloudProvider;
     // private readonly userRepository = userRepository
 
-    uploadProfilePicture= async (file: Express.Multer.File,userId:string)=>{
+    uploadProfilePicture = async (file: Express.Multer.File, userId: string) => {
         file.buffer = fs.readFileSync(file.path);
-        const key = await this.cloudProvider.uploadFile(file,`users/${userId}`);
-        await this.userRepository.update({_id:userId},{profilePicturePath:key});
+        const key = await this.cloudProvider.uploadFile(file, `users/${userId}`);
+        await this.userRepository.update({_id: userId}, {profilePicturePath: key});
     }
 
-    generatePresignedUrl= async (file: Partial<Express.Multer.File>, userId:string)=>{
-        return await this.cloudProvider.generatePresignedUrl(file,`users/${userId}`);
+    generatePresignedUrl = async (file: Partial<Express.Multer.File>, userId: string) => {
+        return await this.cloudProvider.generatePresignedUrl(file, `users/${userId}`);
     }
 
-    deleteProfilePic= async (userId:string)=>{
-        const user = await userRepository.getOne({_id:userId});
-        if (!user?.profilePicturePath){
-            throw new AppError('Profile Pic not found',404);
+    deleteProfilePic = async (userId: string) => {
+        const user = await userRepository.getOne({_id: userId});
+        if (!user?.profilePicturePath) {
+            throw new AppError('Profile Pic not found', 404);
         }
         await this.cloudProvider.deleteFile(user?.profilePicturePath);
-        await this.userRepository.update({_id:userId},{$unset:{profilePicturePath:''}});
+        await this.userRepository.update({_id: userId}, {$unset: {profilePicturePath: ''}});
     }
+
+    async createFriendRequest(userId: string, friendId: string) {
+        const isBlocked = await this.blockListRepository.getOne({
+            $or: [
+                {userId: userId, blockedUserId: friendId},
+                {userId: friendId, blockedUserId: userId}
+            ]
+        });
+        if(isBlocked) throw new AppError('user is blocked', 403);
+        const requestExist = await this.friendRequestRepository.getOne({
+            $or:[
+                {senderId:userId,receiverId:friendId},
+                {senderId:friendId,receiverId:userId}
+            ]
+        });
+        if (requestExist) throw new AppError('friendRequest is already exist', 403);
+
+
+    }
+
+    acceptRequest(){
+
+    }
+
+    declineRequest(){
+
+    }
+
 }
 
