@@ -44,5 +44,21 @@ export class UserController {
             next(error);
         }
     }
+
+    createFriendRequest = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const {receiverId} = req.body ?? {};
+            const userId =
+                req.user?.id ??
+                (req.user as {_id?: string} | undefined)?._id ??
+                req.user?.sub;
+            if (!userId) throw new AppError("Unauthorized", 401);
+            await this.userService.createFriendRequest(String(userId), receiverId);
+            res.json({message: "Friend request sent", success: true});
+        }catch (error) {
+            next(error);
+        }
+    }
+
 }
 

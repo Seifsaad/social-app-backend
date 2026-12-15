@@ -7,6 +7,7 @@ import {TOKENS} from "../../../lib/di/tokens";
 import {FriendRequestRepository} from "../repository/friend-request.repository";
 import {FriendListRepository} from "../repository/friend-list.repository";
 import {BlockListRepository} from "../repository/block-list.repository";
+import {ICacheProvider} from "../../../pkg/cache/cache.interface";
 
 @injectable()
 export class UserService {
@@ -15,6 +16,7 @@ export class UserService {
                 @inject(TOKENS.FriendRequestRepository) private readonly friendRequestRepository: FriendRequestRepository,
                 @inject(TOKENS.FriendListRepository) private readonly friendListRepository: FriendListRepository,
                 @inject(TOKENS.BlockListRepository) private readonly blockListRepository: BlockListRepository,
+                @inject(TOKENS.CacheProvider) private readonly cacheProvider:ICacheProvider,
     ) {
     }
 
@@ -40,22 +42,31 @@ export class UserService {
         await this.userRepository.update({_id: userId}, {$unset: {profilePicturePath: ''}});
     }
 
-    async createFriendRequest(userId: string, friendId: string) {
+    async createFriendRequest(userId: string, receiverId: string) {
+        if (userId === receiverId) throw new AppError('cannot send friend requset to yourself',400)
+        const key = `friends:${userId}`;
+        const isFriend = await this.cacheProvider.sIsMember(key,receiverId);
+        if(isFriend) throw new AppError('Already friends',400)
+
         const isBlocked = await this.blockListRepository.getOne({
             $or: [
-                {userId: userId, blockedUserId: friendId},
-                {userId: friendId, blockedUserId: userId}
+                {userId: userId, blockedUserId: receiverId},
+                {userId: receiverId, blockedUserId: userId}
             ]
         });
         if(isBlocked) throw new AppError('user is blocked', 403);
         const requestExist = await this.friendRequestRepository.getOne({
             $or:[
-                {senderId:userId,receiverId:friendId},
-                {senderId:friendId,receiverId:userId}
+                {senderId:userId,receiverId:receiverId},
+                {senderId:receiverId,receiverId:userId}
             ]
         });
         if (requestExist) throw new AppError('friendRequest is already exist', 403);
 
+        await this.friendRequestRepository.create({
+            senderId:userId,
+            receiverId:receiverId,
+        })
 
     }
 
