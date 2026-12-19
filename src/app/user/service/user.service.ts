@@ -103,5 +103,22 @@ export class UserService {
 
     }
 
+    async blockUser(userId:string,blockedUserId:string){
+        await this.blockListRepository.create({userId: userId,blockedUserId:blockedUserId});
+        await this.friendListRepository.delete({
+            $or: [
+                {userId:userId,friendId:blockedUserId},
+                {userId:blockedUserId,friendId:userId}
+            ]
+        })
+
+        const key1 = `friends:${userId}`;
+        const key2 = `friends:${blockedUserId}`;
+        await Promise.all([
+            this.cacheProvider.sRem(key1,blockedUserId),
+            this.cacheProvider.sRem(key2,userId)
+        ]);
+    }
+
 }
 

@@ -85,6 +85,16 @@ export class UserController {
             next(error);
         }
     }
+    blockUser = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const {blockedUserId} = req.body;
+            const userId = this.getUserId(req);
+            await this.userService.blockUser(userId, String(blockedUserId));
+            res.json({message: "blocked successfully", success: true});
+        }catch (error) {
+            next(error);
+        }
+    }
 
 }
 

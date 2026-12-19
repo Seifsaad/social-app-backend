@@ -8,3 +8,7 @@ export const generatePresignedUrlSchema = z.object({
 export const friendRequestParamsSchema = z.object({
     requestId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid requestId"),
 });
+
+export const blockUserSchema = z.object({
+    blockedUserId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid blockedUserId"),
+});
