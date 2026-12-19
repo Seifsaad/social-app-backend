@@ -16,7 +16,7 @@ export class UserService {
                 @inject(TOKENS.FriendRequestRepository) private readonly friendRequestRepository: FriendRequestRepository,
                 @inject(TOKENS.FriendListRepository) private readonly friendListRepository: FriendListRepository,
                 @inject(TOKENS.BlockListRepository) private readonly blockListRepository: BlockListRepository,
-                @inject(TOKENS.CacheProvider) private readonly cacheProvider:ICacheProvider,
+                @inject(TOKENS.CacheProvider) private readonly cacheProvider: ICacheProvider,
     ) {
     }
 
@@ -43,10 +43,10 @@ export class UserService {
     }
 
     async createFriendRequest(userId: string, receiverId: string) {
-        if (userId === receiverId) throw new AppError('cannot send friend requset to yourself',400)
+        if (userId === receiverId) throw new AppError('cannot send friend requset to yourself', 400)
         const key = `friends:${userId}`;
-        const isFriend = await this.cacheProvider.sIsMember(key,receiverId);
-        if(isFriend) throw new AppError('Already friends',400)
+        const isFriend = await this.cacheProvider.sIsMember(key, receiverId);
+        if (isFriend) throw new AppError('Already friends', 400)
 
         const isBlocked = await this.blockListRepository.getOne({
             $or: [
@@ -54,27 +54,52 @@ export class UserService {
                 {userId: receiverId, blockedUserId: userId}
             ]
         });
-        if(isBlocked) throw new AppError('user is blocked', 403);
+        if (isBlocked) throw new AppError('user is blocked', 403);
         const requestExist = await this.friendRequestRepository.getOne({
-            $or:[
-                {senderId:userId,receiverId:receiverId},
-                {senderId:receiverId,receiverId:userId}
+            $or: [
+                {senderId: userId, receiverId: receiverId},
+                {senderId: receiverId, receiverId: userId}
             ]
         });
         if (requestExist) throw new AppError('friendRequest is already exist', 403);
 
-        await this.friendRequestRepository.create({
-            senderId:userId,
-            receiverId:receiverId,
+        return await this.friendRequestRepository.create({
+            senderId: userId,
+            receiverId: receiverId,
         })
 
     }
 
-    acceptRequest(){
+    async acceptRequest(userId: string, requestId: string) {
+        const friendRequest = await this.friendRequestRepository.getOne({_id: requestId});
+        if (!friendRequest) throw new AppError('friendRequest is not found', 404);
+        if (friendRequest.receiverId.toString() !== userId) throw new AppError('not allowed to accept this request', 403);
 
+        const isBlocked = await this.blockListRepository.getOne({
+            $or: [
+                {userId: userId, blockedUserId: friendRequest.senderId},
+                {userId: friendRequest.senderId, blockedUserId: userId}
+            ]
+        });
+        if (isBlocked) throw new AppError('user is blocked', 403);
+
+        const deleted = await this.friendRequestRepository.delete({_id: requestId, receiverId: userId});
+        if (deleted.deletedCount === 0) throw new AppError('friendRequest is not found', 404);
+
+        await this.friendListRepository.create({userId: userId, friendId: friendRequest.senderId});
+        const key1 = `friends:${userId}`;
+        const key2 = `friends:${friendRequest.senderId.toString()}`;
+        await Promise.all([
+            this.cacheProvider.sAdd(key1, friendRequest.senderId.toString()),
+            this.cacheProvider.sAdd(key2, userId),
+        ]);
     }
 
-    declineRequest(){
+    async declineRequest(userId: string, requestId: string) {
+        const friendRequest = await this.friendRequestRepository.getOne({_id: requestId});
+        if (!friendRequest) throw new AppError('friendRequest is not found', 404);
+        if (friendRequest.receiverId.toString() !== userId) throw new AppError('not allowed to decline this request', 403);
+        await this.friendRequestRepository.delete({_id: requestId});
 
     }
 

@@ -13,6 +13,6 @@ export const mailjetProvider =  new MailjetProvider({
 
 export const nodemailerProvider =  new NodemailerProvider(env.nodemailer);
 
-const firebaseConfig = JSON.parse(fs.readFileSync('src/lib/config/social-app-afb66-firebase-adminsdk-fbsvc-b3a20a92ad.json',{encoding:'utf8'} ));
+const firebaseConfig = JSON.parse(fs.readFileSync('src/lib/config/social-app-afb66-firebase-adminsdk-fbsvc-a0707f5b46.json',{encoding:'utf8'} ));
 
 export const firebaseProvider = new FirebaseProvider(firebaseConfig);

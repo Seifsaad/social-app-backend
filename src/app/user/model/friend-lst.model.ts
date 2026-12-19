@@ -11,4 +11,6 @@ const schema = new Schema<IFriendList>({
         }
     })
 
+schema.index({userId: 1, friendId: 1}, {unique: true});
+
 export const FriendList = model<IFriendList>('FriendList', schema);

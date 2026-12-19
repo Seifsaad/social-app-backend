@@ -45,16 +45,42 @@ export class UserController {
         }
     }
 
+    private getUserId(req: Request): string {
+        const userId =
+            req.user?.id ??
+            (req.user as {_id?: string} | undefined)?._id ??
+            req.user?.sub;
+        if (!userId) throw new AppError("Unauthorized", 401);
+        return String(userId);
+    }
+
     createFriendRequest = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const {receiverId} = req.body ?? {};
-            const userId =
-                req.user?.id ??
-                (req.user as {_id?: string} | undefined)?._id ??
-                req.user?.sub;
-            if (!userId) throw new AppError("Unauthorized", 401);
-            await this.userService.createFriendRequest(String(userId), receiverId);
-            res.json({message: "Friend request sent", success: true});
+            const userId = this.getUserId(req);
+            const friendRequest = await this.userService.createFriendRequest(userId, receiverId);
+            res.json({message: "Friend request sent", success: true, data:friendRequest});
+        }catch (error) {
+            next(error);
+        }
+    }
+
+    acceptRequest = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const {requestId} = req.params;
+            const userId = this.getUserId(req);
+            await this.userService.acceptRequest(userId, String(requestId));
+            res.json({message: "accept request", success: true});
+        }catch (error) {
+            next(error);
+        }
+    }
+    declineRequest = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const {requestId} = req.params;
+            const userId = this.getUserId(req);
+            await this.userService.declineRequest(userId, String(requestId));
+            res.json({message: "decline request", success: true});
         }catch (error) {
             next(error);
         }

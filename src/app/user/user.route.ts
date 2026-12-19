@@ -4,7 +4,7 @@ import {UserController} from "./controller/user.controller";
 import container from "../../lib/di/container";
 import {TOKENS} from "../../lib/di/tokens";
 import {validate} from "../../lib/validation/validate";
-import {generatePresignedUrlSchema} from "./user.validation";
+import {generatePresignedUrlSchema, friendRequestParamsSchema} from "./user.validation";
 import {authGuard} from "../../lib/auth/authGuard";
 
 export const userRouter = Router();
@@ -14,3 +14,4 @@ userRouter.post('/upload-profile-pic',multerUploadSingle( 'pp'),userController.u
 userRouter.delete('/delete-profile-pic',userController.deleteProfilePic)
 userRouter.post('/get-presigned-url', validate({body: generatePresignedUrlSchema}), userController.generatePresignedUrl)
 userRouter.post('/create-friend-request',authGuard,userController.createFriendRequest)
+userRouter.post('/accept-friend-request/:requestId',authGuard,validate({params: friendRequestParamsSchema}),userController.acceptRequest)
