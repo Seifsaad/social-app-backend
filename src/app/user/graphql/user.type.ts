@@ -1,4 +1,4 @@
-import {GraphQLBoolean, GraphQLID, GraphQLInt, GraphQLObjectType, GraphQLString} from "graphql/type/index";
+import {GraphQLBoolean, GraphQLID, GraphQLInt, GraphQLObjectType, GraphQLString} from "graphql/type";
 
 export const GQLUserType = new GraphQLObjectType({
     name: "UserQuery",
